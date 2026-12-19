@@ -13,14 +13,11 @@ interface HeaderProps {
 const navItems: NavItem[] = [
   { label: 'Início', href: '#inicio', active: true },
   { label: 'Método GEO', href: '#metodo' },
-  { label: 'Para Quem É', href: '#publico' },
-  { label: 'Como Funciona', href: '#como-funciona' },
   { label: 'Mentoria VIP', href: '#mentoria', icon: 'mentoria', highlight: true },
   { label: 'Matemática', href: '#matematica', icon: 'matematica' },
   { label: 'Física', href: '#fisica', icon: 'fisica' },
   { label: 'Ebooks', href: '#ebooks', icon: 'ebooks' },
   { label: 'Sobre', href: '#sobre' },
-  { label: 'Localização', href: '#localizacao' },
   { label: 'FAQ', href: '#faq' },
 ];
 
@@ -104,25 +101,17 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 2. Desktop Navigation Menu */}
       <nav
         id="desktop-menu"
-        className="hidden xl:flex items-center gap-0.5 2xl:gap-1.5 bg-white/90 backdrop-blur-md px-2.5 2xl:px-3.5 py-1.5 rounded-full border border-[#0D0B24]/8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] whitespace-nowrap min-w-0"
+        className="hidden xl:flex items-center gap-1 2xl:gap-2 bg-white/90 backdrop-blur-md px-3 2xl:px-4 py-1.5 rounded-full border border-[#0D0B24]/8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] whitespace-nowrap shrink-0"
       >
-        {navItems.map((item) => {
-          const isSecondaryItem =
-            item.href === '#publico' ||
-            item.href === '#como-funciona' ||
-            item.href === '#localizacao';
-
-          return (
+        {navItems.map((item) => (
             <a
               key={item.label}
               href={item.href}
               id={`nav-item-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
               onClick={(e) => handleNavClick(e, item.href)}
-              className={`relative text-[11px] 2xl:text-[12px] font-semibold py-1 px-1.5 2xl:px-1.5 transition-all duration-150 whitespace-nowrap shrink-0 items-center gap-1 group ${
-                isSecondaryItem ? 'hidden 2xl:flex' : 'flex'
-              } ${
+              className={`relative flex text-[11.5px] 2xl:text-[12.5px] font-semibold py-1 px-1.5 2xl:px-2 transition-all duration-150 whitespace-nowrap shrink-0 items-center gap-1 group ${
                 item.highlight
-                  ? 'bg-gradient-to-r from-[#F2EEFF] to-[#FAF8FF] text-[#3B14E2] hover:text-[#2509A6] border border-[#DDD0FE] rounded-full px-2 2xl:px-2.5 shadow-2xs hover:shadow-xs hover:border-[#3B14E2]/40 font-bold'
+                  ? 'bg-gradient-to-r from-[#F2EEFF] to-[#FAF8FF] text-[#3B14E2] hover:text-[#2509A6] border border-[#DDD0FE] rounded-full px-2.5 2xl:px-3 shadow-2xs hover:shadow-xs hover:border-[#3B14E2]/40 font-bold'
                   : item.active
                   ? 'text-[#3B14E2]'
                   : 'text-[#0D0B24]/75 hover:text-[#3B14E2]'
@@ -155,8 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-3.5 h-[2px] bg-[#3B14E2] rounded-full shadow-xs"></span>
               )}
             </a>
-          );
-        })}
+        ))}
       </nav>
 
       {/* 3. Right Action Buttons */}
