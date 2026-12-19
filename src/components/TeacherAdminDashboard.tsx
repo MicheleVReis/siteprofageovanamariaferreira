@@ -22,9 +22,16 @@ import {
   ShieldCheck,
   ShieldAlert,
   Eye,
-  EyeOff
+  EyeOff,
+  BookOpen,
+  Edit3,
+  Upload,
+  ExternalLink,
+  Image as ImageIcon,
+  FileText,
+  ArrowLeft
 } from 'lucide-react';
-import { CourseId, OrderPayment, UserAccount } from '../types';
+import { CourseId, EbookItem, EbookSubject, OrderPayment, UserAccount } from '../types';
 import {
   COURSES_CATALOG,
   getStoredUsers,
@@ -43,7 +50,11 @@ import {
   isValidPhoneBR,
   formatDateTimeBR,
   INFINITEPAY_TAG,
-  ADMIN_PIX_KEY
+  ADMIN_PIX_KEY,
+  getStoredEbooks,
+  addEbook,
+  updateEbook,
+  deleteEbook
 } from '../services/storage';
 import {
   getAdminSecurityConfig,
@@ -51,6 +62,7 @@ import {
 } from '../services/adminAuth';
 
 interface TeacherAdminDashboardProps {
+  initialTab?: 'students' | 'pending' | 'orders' | 'ebooks';
   onLogout: () => void;
   onBackToPortal?: () => void;
   onBackToHome?: () => void;
@@ -71,15 +83,36 @@ interface PendingApprovalItem {
 }
 
 export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
-  onLogout
+  initialTab = 'students',
+  onLogout,
+  onBackToHome
 }) => {
-  const [activeTab, setActiveTab] = useState<'students' | 'pending' | 'orders'>('students');
+  const [activeTab, setActiveTab] = useState<'students' | 'pending' | 'orders' | 'ebooks'>(initialTab);
   const [users, setUsers] = useState<UserAccount[]>(() => getStoredUsers());
   const [orders, setOrders] = useState<OrderPayment[]>(() => getStoredOrders());
+  const [ebooks, setEbooks] = useState<EbookItem[]>(() => getStoredEbooks());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<'all' | CourseId>('all');
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
   const [adminConfig, setAdminConfig] = useState(() => getAdminSecurityConfig());
+
+  // Modal de Cadastro / Edição de E-books
+  const [isEbookModalOpen, setIsEbookModalOpen] = useState(false);
+  const [editingEbookId, setEditingEbookId] = useState<string | null>(null);
+  const [ebookTitle, setEbookTitle] = useState('');
+  const [ebookDescription, setEbookDescription] = useState('');
+  const [ebookSubject, setEbookSubject] = useState<EbookSubject>('Matemática');
+  const [ebookIsFree, setEbookIsFree] = useState(false);
+  const [ebookPrice, setEbookPrice] = useState('47,00');
+  const [ebookOldPrice, setEbookOldPrice] = useState('');
+  const [ebookPages, setEbookPages] = useState('');
+  const [ebookBadge, setEbookBadge] = useState('');
+  const [ebookCoverUrl, setEbookCoverUrl] = useState('');
+  const [ebookFileUrl, setEbookFileUrl] = useState('');
+  const [ebookFileName, setEbookFileName] = useState('');
+  const [ebookCheckoutUrl, setEbookCheckoutUrl] = useState('');
+  const [ebookActive, setEbookActive] = useState(true);
+  const [ebookError, setEbookError] = useState('');
 
   // Modal de Segurança / Alterar Senha da Administradora
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
@@ -102,7 +135,179 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
   const refreshData = () => {
     setUsers(getStoredUsers());
     setOrders(getStoredOrders());
+    setEbooks(getStoredEbooks());
     setAdminConfig(getAdminSecurityConfig());
+  };
+
+  const openNewEbookModal = () => {
+    setEditingEbookId(null);
+    setEbookTitle('');
+    setEbookDescription('');
+    setEbookSubject('Matemática');
+    setEbookIsFree(false);
+    setEbookPrice('47,00');
+    setEbookOldPrice('');
+    setEbookPages('');
+    setEbookBadge('NOVO');
+    setEbookCoverUrl('');
+    setEbookFileUrl('');
+    setEbookFileName('');
+    setEbookCheckoutUrl('');
+    setEbookActive(true);
+    setEbookError('');
+    setIsEbookModalOpen(true);
+  };
+
+  const openEditEbookModal = (ebook: EbookItem) => {
+    setEditingEbookId(ebook.id);
+    setEbookTitle(ebook.title);
+    setEbookDescription(ebook.description);
+    setEbookSubject(ebook.subject);
+    setEbookIsFree(ebook.price <= 0);
+    setEbookPrice(ebook.price > 0 ? ebook.price.toFixed(2).replace('.', ',') : '');
+    setEbookOldPrice(ebook.oldPrice ? ebook.oldPrice.toFixed(2).replace('.', ',') : '');
+    setEbookPages(ebook.pages || '');
+    setEbookBadge(ebook.badge || '');
+    setEbookCoverUrl(ebook.coverUrl || '');
+    setEbookFileUrl(ebook.fileUrl || '');
+    setEbookFileName(ebook.fileName || '');
+    setEbookCheckoutUrl(ebook.checkoutUrl || '');
+    setEbookActive(ebook.active);
+    setEbookError('');
+    setIsEbookModalOpen(true);
+  };
+
+  const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setEbookError('Por favor, selecione uma imagem válida (JPG, PNG ou WebP) para a capa.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 640;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setEbookCoverUrl(canvas.toDataURL('image/jpeg', 0.82));
+          setEbookError('');
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setEbookError('Para arquivos PDF maiores que 2 MB, suba no Google Drive e cole o link abaixo.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setEbookFileUrl(String(reader.result || ''));
+      setEbookFileName(file.name);
+      setEbookError('');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const parseCurrencyInput = (raw: string): number => {
+    const cleaned = raw.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.');
+    const num = parseFloat(cleaned);
+    return isNaN(num) || num < 0 ? 0 : num;
+  };
+
+  const handleSaveEbook = (e: React.FormEvent) => {
+    e.preventDefault();
+    setEbookError('');
+
+    if (!ebookTitle.trim()) {
+      setEbookError('Informe o título do e-book.');
+      return;
+    }
+    if (!ebookDescription.trim()) {
+      setEbookError('Informe uma breve descrição sobre o conteúdo do e-book.');
+      return;
+    }
+
+    const parsedPrice = ebookIsFree ? 0 : parseCurrencyInput(ebookPrice);
+    if (!ebookIsFree && parsedPrice <= 0) {
+      setEbookError('Informe um valor válido maior que R$ 0,00 ou marque o e-book como Gratuito.');
+      return;
+    }
+
+    const parsedOldPrice = !ebookIsFree && ebookOldPrice.trim() ? parseCurrencyInput(ebookOldPrice) : undefined;
+
+    const payload: Omit<EbookItem, 'id' | 'createdAt'> = {
+      title: ebookTitle.trim(),
+      description: ebookDescription.trim(),
+      subject: ebookSubject,
+      price: parsedPrice,
+      oldPrice: parsedOldPrice && parsedOldPrice > parsedPrice ? parsedOldPrice : undefined,
+      pages: ebookPages.trim() || undefined,
+      badge: ebookBadge.trim() || (ebookIsFree ? 'GRATUITO' : undefined),
+      coverUrl: ebookCoverUrl.trim() || undefined,
+      fileUrl: ebookFileUrl.trim() || undefined,
+      fileName: ebookFileName.trim() || undefined,
+      checkoutUrl: ebookCheckoutUrl.trim() || undefined,
+      active: ebookActive
+    };
+
+    if (editingEbookId) {
+      const existing = ebooks.find((item) => item.id === editingEbookId);
+      updateEbook({
+        ...payload,
+        id: editingEbookId,
+        createdAt: existing?.createdAt || new Date().toISOString()
+      });
+      setFeedbackToast(`E-book "${payload.title}" atualizado com sucesso!`);
+    } else {
+      addEbook(payload);
+      setFeedbackToast(`E-book "${payload.title}" publicado na aba Ebooks do site!`);
+    }
+
+    refreshData();
+    setIsEbookModalOpen(false);
+    setTimeout(() => setFeedbackToast(null), 5000);
+  };
+
+  const handleToggleEbookActive = (ebook: EbookItem) => {
+    updateEbook({ ...ebook, active: !ebook.active });
+    refreshData();
+    setFeedbackToast(
+      !ebook.active
+        ? `E-book "${ebook.title}" agora está visível no site.`
+        : `E-book "${ebook.title}" foi ocultado da página inicial.`
+    );
+    setTimeout(() => setFeedbackToast(null), 4000);
+  };
+
+  const handleDeleteEbook = (ebook: EbookItem) => {
+    if (window.confirm(`Deseja realmente excluir o e-book "${ebook.title}"?`)) {
+      deleteEbook(ebook.id);
+      refreshData();
+      setFeedbackToast(`E-book "${ebook.title}" removido com sucesso.`);
+      setTimeout(() => setFeedbackToast(null), 4000);
+    }
   };
 
   const openSecurityModal = () => {
@@ -384,6 +589,16 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
     setNewSelectedCourses(['matematica-zero-avancado']);
   };
 
+  const filteredEbooks = ebooks.filter((eb) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      eb.title.toLowerCase().includes(q) ||
+      eb.description.toLowerCase().includes(q) ||
+      eb.subject.toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="min-h-screen bg-[#F6F5FB] text-[#0D0B24] font-body flex flex-col">
       {/* Top Header do Painel */}
@@ -397,12 +612,23 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
               Painel da Professora Geovana
             </h1>
             <p className="text-[10.5px] text-slate-500 font-medium">
-              Gestão de Alunos, Liberação de Aulas e Recebimentos
+              Gestão de Alunos, E-books, Liberação de Aulas e Recebimentos
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {onBackToHome && (
+            <button
+              onClick={onBackToHome}
+              title="Voltar para a página principal do site"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition-all cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden lg:inline">Ver Site</span>
+            </button>
+          )}
+
           <button
             onClick={openSecurityModal}
             title="Alterar senha e segurança do painel administrativo"
@@ -688,6 +914,17 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
                 <DollarSign className="w-4 h-4 text-emerald-600" />
                 <span>Recebimentos & Vendas ({filteredOrders.length})</span>
               </button>
+
+              <button
+                onClick={() => setActiveTab('ebooks')}
+                className={`py-2 px-4 rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'ebooks'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                <BookOpen className="w-4 h-4 text-emerald-600" />
+                <span>Ebooks ({ebooks.length})</span>
+              </button>
             </div>
 
             {/* Input de Busca */}
@@ -695,7 +932,13 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder={activeTab === 'students' ? 'Buscar por nome, e-mail ou WhatsApp...' : 'Buscar registros...'}
+                placeholder={
+                  activeTab === 'students'
+                    ? 'Buscar por nome, e-mail ou WhatsApp...'
+                    : activeTab === 'ebooks'
+                    ? 'Buscar e-books por título ou matéria...'
+                    : 'Buscar registros...'
+                }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:border-[#3B14E2] outline-none"
@@ -1138,6 +1381,153 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
             </div>
           )}
 
+          {/* TAB 3: GESTÃO DE E-BOOKS */}
+          {activeTab === 'ebooks' && (
+            <div className="space-y-5">
+              <div className="bg-gradient-to-r from-emerald-50 via-white to-[#F2EEFF] rounded-2xl p-4 sm:p-5 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-slate-900">
+                      Biblioteca de E-books do Site
+                    </h4>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Cadastre seus e-books gratuitos ou pagos. Os e-books pagos já usam automaticamente sua InfiniteTag{' '}
+                      <strong className="font-mono text-[#3B14E2]">{INFINITEPAY_TAG}</strong> (ou um link personalizado).
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openNewEbookModal}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:brightness-105 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Cadastrar Novo E-book</span>
+                </button>
+              </div>
+
+              {filteredEbooks.length === 0 ? (
+                <div className="py-12 px-6 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                    <BookOpen className="w-7 h-7" />
+                  </div>
+                  <h4 className="text-sm font-extrabold text-slate-800">
+                    Nenhum e-book cadastrado ainda
+                  </h4>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Clique no botão abaixo para adicionar seu primeiro e-book com capa, descrição, valor (ou gratuito) e link/arquivo PDF. Ele aparecerá automaticamente na aba <strong>Ebooks</strong> do site.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openNewEbookModal}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#3B14E2] hover:bg-[#2509A6] text-white text-xs font-extrabold shadow-sm cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 text-[#F5A300]" />
+                    <span>Adicionar Primeiro E-book</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredEbooks.map((ebook) => (
+                    <div
+                      key={ebook.id}
+                      className={`rounded-2xl border overflow-hidden flex flex-col justify-between bg-white transition-all ${
+                        ebook.active ? 'border-slate-200 shadow-xs' : 'border-slate-200 opacity-70 bg-slate-50'
+                      }`}
+                    >
+                      <div>
+                        <div className="relative h-36 bg-slate-900 overflow-hidden">
+                          {ebook.coverUrl ? (
+                            <img
+                              src={ebook.coverUrl}
+                              alt={ebook.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-[#1C0A5C] via-[#3B14E2] to-emerald-700 p-4 flex flex-col justify-between text-white">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-[#F5A300]">
+                                E-BOOK • {ebook.subject}
+                              </span>
+                              <span className="text-sm font-extrabold line-clamp-2">{ebook.title}</span>
+                            </div>
+                          )}
+                          <span
+                            className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              ebook.active
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-slate-800 text-slate-200'
+                            }`}
+                          >
+                            {ebook.active ? 'Publicado' : 'Oculto'}
+                          </span>
+                        </div>
+
+                        <div className="p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10.5px] font-bold text-[#3B14E2] bg-[#F2EEFF] px-2 py-0.5 rounded-full">
+                              {ebook.subject}
+                            </span>
+                            <span className="text-sm font-black text-slate-900">
+                              {ebook.price <= 0
+                                ? 'Gratuito'
+                                : ebook.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </span>
+                          </div>
+
+                          <h5 className="text-sm font-extrabold text-slate-900 leading-snug">
+                            {ebook.title}
+                          </h5>
+                          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                            {ebook.description}
+                          </p>
+                          {ebook.pages && (
+                            <div className="text-[11px] text-slate-400 flex items-center gap-1">
+                              <FileText className="w-3 h-3" />
+                              <span>{ebook.pages}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditEbookModal(ebook)}
+                          className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F2EEFF] text-[#3B14E2] border border-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleEbookActive(ebook)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold cursor-pointer"
+                          >
+                            {ebook.active ? 'Ocultar' : 'Publicar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEbook(ebook)}
+                            title="Excluir e-book"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
         </div>
 
       </div>
@@ -1436,6 +1826,317 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({
                   className="flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black text-xs shadow-md hover:brightness-105 cursor-pointer"
                 >
                   Salvar Senha e Segurança
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Cadastro / Edição de E-book */}
+      {isEbookModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D0B24]/75 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-xl bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 text-white flex items-center justify-center shadow-sm">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold font-heading text-slate-900">
+                    {editingEbookId ? 'Editar E-book' : 'Cadastrar Novo E-book'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    O e-book aparecerá automaticamente na aba <strong>Ebooks</strong> do site.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsEbookModalOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {ebookError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+                {ebookError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEbook} className="space-y-4">
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Título do E-book *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={ebookTitle}
+                  onChange={(e) => setEbookTitle(e.target.value)}
+                  placeholder="Ex: Guia Definitivo de Funções para o ENEM"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-[#3B14E2] outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Categoria / Matéria *
+                  </label>
+                  <select
+                    value={ebookSubject}
+                    onChange={(e) => setEbookSubject(e.target.value as EbookSubject)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white focus:border-[#3B14E2] outline-none"
+                  >
+                    <option value="Matemática">Matemática</option>
+                    <option value="Física">Física</option>
+                    <option value="ENEM & Vestibulares">ENEM & Vestibulares</option>
+                    <option value="Geral">Geral</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Páginas / Formato (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={ebookPages}
+                    onChange={(e) => setEbookPages(e.target.value)}
+                    placeholder="Ex: 85 páginas • PDF Ilustrado"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-[#3B14E2] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Descrição do Conteúdo *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={ebookDescription}
+                  onChange={(e) => setEbookDescription(e.target.value)}
+                  placeholder="Descreva o que o aluno vai aprender neste e-book..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-[#3B14E2] outline-none resize-none"
+                />
+              </div>
+
+              {/* Gratuito ou Pago */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase text-slate-700">
+                    Tipo de Oferta
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEbookIsFree(false)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                        !ebookIsFree
+                          ? 'bg-[#3B14E2] text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      E-book Pago
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEbookIsFree(true)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                        ebookIsFree
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      Gratuito (Download)
+                    </button>
+                  </div>
+                </div>
+
+                {!ebookIsFree && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                        Valor de Venda (R$) *
+                      </label>
+                      <input
+                        type="text"
+                        value={ebookPrice}
+                        onChange={(e) => setEbookPrice(e.target.value)}
+                        placeholder="Ex: 47,00"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold focus:border-[#3B14E2] outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                        Preço Antigo (Opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={ebookOldPrice}
+                        onChange={(e) => setEbookOldPrice(e.target.value)}
+                        placeholder="Ex: 79,00"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:border-[#3B14E2] outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                      Selo de Destaque (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={ebookBadge}
+                      onChange={(e) => setEbookBadge(e.target.value)}
+                      placeholder="Ex: LANÇAMENTO, MAIS VENDIDO"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:border-[#3B14E2] outline-none"
+                    />
+                  </div>
+                  {!ebookIsFree && (
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                        Link de Pagamento (Opcional)
+                      </label>
+                      <input
+                        type="url"
+                        value={ebookCheckoutUrl}
+                        onChange={(e) => setEbookCheckoutUrl(e.target.value)}
+                        placeholder="Vazio = usa InfinitePay automático"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:border-[#3B14E2] outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Capa do E-book */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold uppercase text-slate-700 flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-[#3B14E2]" />
+                    <span>Capa do E-book (Opcional)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F2EEFF] text-[#3B14E2] border border-[#DDD0FE] text-[11px] font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Enviar Imagem</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCoverUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={ebookCoverUrl.startsWith('data:') ? 'Imagem carregada do computador ✓' : ebookCoverUrl}
+                  onChange={(e) => setEbookCoverUrl(e.target.value)}
+                  placeholder="Ou cole o link (URL) da imagem da capa..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:border-[#3B14E2] outline-none"
+                />
+
+                {ebookCoverUrl && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <img
+                      src={ebookCoverUrl}
+                      alt="Prévia da capa"
+                      className="w-16 h-16 rounded-xl object-cover border border-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEbookCoverUrl('')}
+                      className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Remover capa
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Arquivo PDF ou Link do E-book */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold uppercase text-slate-700 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-emerald-600" />
+                    <span>Arquivo PDF ou Link do E-book (Google Drive / PDF)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Anexar PDF (até 2MB)</span>
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      onChange={handlePdfUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={ebookFileUrl.startsWith('data:') ? `PDF anexado: ${ebookFileName || 'ebook.pdf'} ✓` : ebookFileUrl}
+                  onChange={(e) => {
+                    setEbookFileUrl(e.target.value);
+                    setEbookFileName('');
+                  }}
+                  placeholder="https://drive.google.com/... ou link direto do PDF"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:border-[#3B14E2] outline-none"
+                />
+                {ebookFileUrl && (
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-emerald-700 font-bold flex items-center gap-1">
+                      <ExternalLink className="w-3 h-3" />
+                      Arquivo/link configurado
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEbookFileUrl('');
+                        setEbookFileName('');
+                      }}
+                      className="text-rose-600 font-bold hover:underline cursor-pointer"
+                    >
+                      Limpar arquivo
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={ebookActive}
+                  onChange={(e) => setEbookActive(e.target.checked)}
+                  className="w-4 h-4 accent-[#3B14E2] rounded cursor-pointer"
+                />
+                <span className="text-xs font-bold text-slate-700">
+                  Publicar imediatamente na aba Ebooks da página principal
+                </span>
+              </label>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsEbookModalOpen(false)}
+                  className="flex-1 py-3 rounded-xl border border-slate-200 font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-xs shadow-md hover:brightness-105 cursor-pointer"
+                >
+                  {editingEbookId ? 'Salvar Alterações' : 'Publicar E-book no Site'}
                 </button>
               </div>
             </form>

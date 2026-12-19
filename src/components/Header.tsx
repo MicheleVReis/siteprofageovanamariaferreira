@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Menu, X, Lock, Gem, Atom, Calculator } from 'lucide-react';
+import { ArrowRight, Menu, X, Lock, Gem, Atom, Calculator, BookOpen } from 'lucide-react';
 import { NavItem, UserAccount } from '../types';
 
 interface HeaderProps {
@@ -18,6 +18,7 @@ const navItems: NavItem[] = [
   { label: 'Mentoria VIP', href: '#mentoria', icon: 'mentoria', highlight: true },
   { label: 'Matemática', href: '#matematica', icon: 'matematica' },
   { label: 'Física', href: '#fisica', icon: 'fisica' },
+  { label: 'Ebooks', href: '#ebooks', icon: 'ebooks' },
   { label: 'Sobre', href: '#sobre' },
   { label: 'Localização', href: '#localizacao' },
   { label: 'FAQ', href: '#faq' },
@@ -103,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 2. Desktop Navigation Menu */}
       <nav
         id="desktop-menu"
-        className="hidden xl:flex items-center gap-0.5 2xl:gap-2 bg-white/90 backdrop-blur-md px-2.5 2xl:px-4 py-1.5 rounded-full border border-[#0D0B24]/8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] whitespace-nowrap min-w-0"
+        className="hidden xl:flex items-center gap-0.5 2xl:gap-1.5 bg-white/90 backdrop-blur-md px-2.5 2xl:px-3.5 py-1.5 rounded-full border border-[#0D0B24]/8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] whitespace-nowrap min-w-0"
       >
         {navItems.map((item) => {
           const isSecondaryItem =
@@ -117,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
               href={item.href}
               id={`nav-item-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
               onClick={(e) => handleNavClick(e, item.href)}
-              className={`relative text-[11px] 2xl:text-[12.5px] font-semibold py-1 px-1.5 2xl:px-2 transition-all duration-150 whitespace-nowrap shrink-0 items-center gap-1 group ${
+              className={`relative text-[11px] 2xl:text-[12px] font-semibold py-1 px-1.5 2xl:px-1.5 transition-all duration-150 whitespace-nowrap shrink-0 items-center gap-1 group ${
                 isSecondaryItem ? 'hidden 2xl:flex' : 'flex'
               } ${
                 item.highlight
@@ -140,6 +141,11 @@ export const Header: React.FC<HeaderProps> = ({
               {item.icon === 'fisica' && (
                 <span className="flex items-center text-[#7C3AED] group-hover:scale-110 transition-transform">
                   <Atom className="w-3.5 h-3.5 text-[#7C3AED]" />
+                </span>
+              )}
+              {item.icon === 'ebooks' && (
+                <span className="flex items-center text-emerald-600 group-hover:scale-110 transition-transform">
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
                 </span>
               )}
               <span>{item.label}</span>
@@ -255,6 +261,11 @@ export const Header: React.FC<HeaderProps> = ({
                   {item.icon === 'fisica' && (
                     <div className="w-6 h-6 rounded-lg bg-[#FAF8FF] border border-[#DDD0FE] flex items-center justify-center text-[#7C3AED]">
                       <Atom className="w-3.5 h-3.5 text-[#7C3AED]" />
+                    </div>
+                  )}
+                  {item.icon === 'ebooks' && (
+                    <div className="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                      <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
                     </div>
                   )}
                   <span>{item.label}</span>

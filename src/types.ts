@@ -92,3 +92,23 @@ export interface Lesson {
   notes?: string;
   completed?: boolean;
 }
+
+
+export type EbookSubject = 'Matemática' | 'Física' | 'ENEM & Vestibulares' | 'Geral';
+
+export interface EbookItem {
+  id: string;
+  title: string;
+  description: string;
+  subject: EbookSubject;
+  price: number; // 0 = Gratuito
+  oldPrice?: number;
+  pages?: string;
+  coverUrl?: string;
+  fileUrl?: string;
+  fileName?: string;
+  checkoutUrl?: string;
+  badge?: string;
+  active: boolean;
+  createdAt: string;
+}

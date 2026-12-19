@@ -21,6 +21,7 @@ import { TeacherAdminDashboard } from './components/TeacherAdminDashboard';
 import { TeacherLoginModal } from './components/TeacherLoginModal';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { TermsOfUseModal } from './components/TermsOfUseModal';
+import { EbooksSection } from './components/EbooksSection';
 import { CourseId, UserAccount } from './types';
 import { getCurrentUser, setCurrentUser } from './services/storage';
 import { clearAdminSession, isAdminSessionValid } from './services/adminAuth';
@@ -30,6 +31,7 @@ export default function App() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
+  const [adminInitialTab, setAdminInitialTab] = useState<'students' | 'pending' | 'orders' | 'ebooks'>('students');
   const [selectedCourse, setSelectedCourse] = useState<string | undefined>(undefined);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [studentModalInitialTab, setStudentModalInitialTab] = useState<'login' | 'register'>('login');
@@ -63,7 +65,8 @@ export default function App() {
     }
   };
 
-  const handleOpenTeacherAdmin = () => {
+  const handleOpenTeacherAdmin = (tab: 'students' | 'pending' | 'orders' | 'ebooks' = 'students') => {
+    setAdminInitialTab(tab);
     if (activeUser && activeUser.role === 'teacher' && isAdminSessionValid()) {
       setCurrentView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -112,6 +115,7 @@ export default function App() {
     }
     return (
       <TeacherAdminDashboard
+        initialTab={adminInitialTab}
         onLogout={handleLogout}
         onBackToPortal={() => setCurrentView('portal')}
         onBackToHome={() => setCurrentView('landing')}
@@ -156,7 +160,7 @@ export default function App() {
         initialSubject={activeSubjectTab}
         onLogout={handleLogout}
         onBackToHome={() => setCurrentView('landing')}
-        onOpenTeacherDashboard={handleOpenTeacherAdmin}
+        onOpenTeacherDashboard={() => handleOpenTeacherAdmin('students')}
         onOpenCheckout={handleOpenCheckout}
       />
     );
@@ -241,6 +245,13 @@ export default function App() {
       />
 
       {/* 8. SEÇÃO 8: SOBRE A GEOVANA */}
+      {/* 8.5. SEÇÃO E-BOOKS */}
+      <EbooksSection
+        isTeacher={Boolean(activeUser && activeUser.role === 'teacher' && isAdminSessionValid())}
+        onOpenManageEbooks={() => handleOpenTeacherAdmin('ebooks')}
+        onOpenContact={handleOpenContact}
+      />
+
       <AboutSection />
 
       {/* 9. SEÇÃO 9: FAQ */}
@@ -249,7 +260,7 @@ export default function App() {
       {/* 10. SEÇÃO 10: CTA FINAL + FOOTER */}
       <FinalCTAAndFooter
         onOpenContact={() => handleOpenContact()}
-        onOpenTeacherDashboard={handleOpenTeacherAdmin}
+        onOpenTeacherDashboard={() => handleOpenTeacherAdmin('students')}
         onOpenPrivacyPolicy={() => setIsPrivacyModalOpen(true)}
         onOpenTermsOfUse={() => setIsTermsModalOpen(true)}
       />

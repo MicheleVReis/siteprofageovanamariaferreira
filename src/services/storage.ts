@@ -1,4 +1,4 @@
-import { CourseId, Lesson, OrderPayment, UserAccount } from '../types';
+import { CourseId, EbookItem, Lesson, OrderPayment, UserAccount } from '../types';
 import {
   buildTeacherAccount,
   clearAdminSession,
@@ -10,6 +10,7 @@ const LEGACY_USERS_STORAGE_KEY = 'geo_student_users';
 const USERS_STORAGE_KEY = 'geo_student_users_v2';
 const CURRENT_USER_KEY = 'geo_current_user';
 const LESSONS_STORAGE_KEY = 'geo_lessons_data';
+const EBOOKS_STORAGE_KEY = 'geo_ebooks_catalog_v1';
 const LEGACY_ORDERS_STORAGE_KEY = 'geo_orders_payments';
 const LEGACY_ORDERS_STORAGE_KEY_V2 = 'geo_orders_payments_v2';
 const ORDERS_STORAGE_KEY = 'geo_orders_payments_v3';
@@ -63,7 +64,7 @@ export function buildPixCopiaECola(amountReais: number): string {
 }
 
 export interface InfinitePayCheckoutParams {
-  courseId: CourseId;
+  courseId: CourseId | string;
   courseTitle: string;
   amountReais: number;
   orderNsu?: string;
@@ -741,4 +742,61 @@ export function rejectStudentCourse(studentIdOrEmail: string, courseId: CourseId
   if (ordersChanged) {
     localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(updatedOrders));
   }
+}
+
+// =============================================================================
+// GESTÃO DE E-BOOKS DA PROFESSORA GEOVANA
+// =============================================================================
+
+const INITIAL_EBOOKS: EbookItem[] = [];
+
+function notifyEbooksUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('geo:ebooks-updated'));
+  }
+}
+
+export function getStoredEbooks(): EbookItem[] {
+  try {
+    const raw = localStorage.getItem(EBOOKS_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(EBOOKS_STORAGE_KEY, JSON.stringify(INITIAL_EBOOKS));
+      return INITIAL_EBOOKS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : INITIAL_EBOOKS;
+  } catch {
+    return INITIAL_EBOOKS;
+  }
+}
+
+export function saveAllEbooks(ebooks: EbookItem[]): void {
+  localStorage.setItem(EBOOKS_STORAGE_KEY, JSON.stringify(ebooks));
+  notifyEbooksUpdated();
+}
+
+export function addEbook(ebook: Omit<EbookItem, 'id' | 'createdAt'>): EbookItem {
+  const ebooks = getStoredEbooks();
+  const newEbook: EbookItem = {
+    ...ebook,
+    id: `ebook-${Date.now()}`,
+    createdAt: new Date().toISOString()
+  };
+  ebooks.unshift(newEbook);
+  saveAllEbooks(ebooks);
+  return newEbook;
+}
+
+export function updateEbook(updated: EbookItem): void {
+  const ebooks = getStoredEbooks();
+  const index = ebooks.findIndex(e => e.id === updated.id);
+  if (index >= 0) {
+    ebooks[index] = updated;
+    saveAllEbooks(ebooks);
+  }
+}
+
+export function deleteEbook(id: string): void {
+  const ebooks = getStoredEbooks().filter(e => e.id !== id);
+  saveAllEbooks(ebooks);
 }
